@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">InvenFactu POS</string>
+    <string name="bridge_notification_title">Puente de impresión activo</string>
+    <string name="bridge_notification_text">Escuchando trabajos desde InvenFactuApp</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.InvenFactuPosBridge" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#0A2540</item>
+        <item name="colorPrimaryVariant">#0A2540</item>
+        <item name="colorSecondary">#C5A059</item>
+        <item name="android:statusBarColor">#0A2540</item>
+    </style>
+</resources>
