@@ -5,10 +5,12 @@ import java.nio.charset.Charset
 object EscPosEncoder {
     private val ascii = Charset.forName("US-ASCII")
 
+    fun columnsFor(paperWidthMm: Int): Int =
+        if (paperWidthMm <= 58) 32 else 48
+
     fun fromLines(lines: List<String>, cut: Boolean): ByteArray {
-        // Extra feeds help printers that only advance after several LF / ESC d.
-        val body = lines.joinToString("\n") { normalize(it) } + "\n\n\n\n\n"
-        val out = ArrayList<Byte>(body.length + 32)
+        val body = lines.joinToString("\n") { normalize(it) } + "\n\n\n"
+        val out = ArrayList<Byte>(body.length + 40)
         // ESC @ — initialize
         out += 0x1b
         out += 0x40
@@ -16,31 +18,40 @@ object EscPosEncoder {
         out += 0x1b
         out += 0x61
         out += 0x00
-        // ESC t 0 — PC437 code page (ASCII-safe)
+        // ESC M 1 — Font B (smaller; typical POS mobile / 58–80 mm)
+        out += 0x1b
+        out += 0x4d
+        out += 0x01
+        // GS ! 0 — no width/height magnification
+        out += 0x1d
+        out += 0x21
+        out += 0x00
+        // ESC t 0 — PC437
         out += 0x1b
         out += 0x74
         out += 0x00
         body.toByteArray(ascii).forEach { out += it }
-        // ESC d 4 — feed 4 lines (works even when LF alone is ignored)
+        // ESC d 3 — feed a few lines
         out += 0x1b
         out += 0x64
-        out += 0x04
+        out += 0x03
         if (cut) {
-            // GS V 0 — full cut (more compatible than GS V A on cheap printers)
+            // GS V 1 — partial cut (safer on mobile POS without full cutter)
             out += 0x1d
             out += 0x56
-            out += 0x00
+            out += 0x01
         }
         return out.toByteArray()
     }
 
     fun testTicket(printerName: String, paperWidthMm: Int, cut: Boolean): ByteArray {
-        val cols = if (paperWidthMm == 58) 32 else 48
+        val cols = columnsFor(paperWidthMm)
         val sep = "-".repeat(cols)
         val lines = listOf(
             "INVENFACTU - PRUEBA",
             sep,
             "Impresora: $printerName",
+            "Lenguaje: ESC/POS",
             "Ancho: $paperWidthMm mm ($cols col)",
             "Fecha: ${java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale("es", "EC")).format(java.util.Date())}",
             sep,

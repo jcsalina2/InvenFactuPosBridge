@@ -57,6 +57,6 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ## Notas
 
 - Teléfono/tablet y el equipo con InvenFactuApp deben estar en la **misma red Wi‑Fi**.
-- ESC/POS: impresoras térmicas Bluetooth SPP económicas.
-- **Zebra (ZPL continuo)**: ZQ320 / ZQ220 / etc. (auto al seleccionar; evita cazar gap y gastar papel).
+- **ESC/POS (POS móvil)**: impresoras térmicas Bluetooth genéricas (Font B, letra más chica).
+- **Zebra (ZPL)**: solo ZQ320 / ZQ* (no usar si cambiaste a POS mobile printer).
 - Mantén la app en primer plano o con la notificación del puente activa mientras facturas.

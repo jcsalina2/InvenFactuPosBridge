@@ -24,8 +24,8 @@ android {
         applicationId = "com.invenfactu.posbridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 9
+        versionName = "1.0.8"
     }
 
     signingConfigs {

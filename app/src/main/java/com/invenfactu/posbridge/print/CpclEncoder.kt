@@ -17,15 +17,16 @@ object CpclEncoder {
     /** 58 mm class ≈ 384 dots. */
     private const val DOTS_58 = 384
 
-    private const val FONT_H = 28
-    private const val FONT_W = 28
-    private const val LINE_HEIGHT = 32
-    private const val TOP = 16
-    private const val BOTTOM = 24
-    private const val LEFT = 8
-    /** Font 0 ~14–16 dots/char effective; keep margin so 80 mm text fits. */
-    private const val COLS_80 = 40
-    private const val COLS_58 = 30
+    // Between 18 (too small) and 22 (still large) — same for 58/80 mm.
+    private const val FONT_H = 20
+    private const val FONT_W = 13
+    private const val LINE_HEIGHT = 22
+    private const val TOP = 8
+    private const val BOTTOM = 12
+    private const val LEFT = 4
+    /** ~13-dot glyphs: 44 cols @ 576 dots, 28 cols @ 384 dots. */
+    private const val COLS_80 = 44
+    private const val COLS_58 = 28
 
     fun columnsFor(paperWidthMm: Int): Int =
         if (paperWidthMm <= 58) COLS_58 else COLS_80
@@ -50,10 +51,11 @@ object CpclEncoder {
         sb.append("^LL").append(height).append("\r\n")
         sb.append("^LH0,0\r\n")
         sb.append("^CI28\r\n")
+        // Default font for the whole label (smaller = denser ticket).
+        sb.append("^CF0,").append(FONT_H).append(',').append(FONT_W).append("\r\n")
 
         contentLines.forEachIndexed { index, line ->
             val y = TOP + index * LINE_HEIGHT
-            // A0 = scalable font; size tuned for receipt density on ZQ320.
             sb.append("^FO").append(LEFT).append(',').append(y)
                 .append("^A0N,").append(FONT_H).append(',').append(FONT_W)
                 .append("^FD").append(escapeFd(line)).append("^FS\r\n")

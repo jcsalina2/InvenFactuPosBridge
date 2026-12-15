@@ -50,11 +50,17 @@ class BluetoothPrinterManager(
     fun selectPrinter(printer: BondedPrinter) {
         prefs.printerName = printer.name
         prefs.printerAddress = printer.address
-        // Zebra ZQ* needs CPCL, not ESC/POS.
+        // Zebra → ZPL; POS Mobile / genéricas → ESC/POS (fuente Font B).
         prefs.printerLanguage = com.invenfactu.posbridge.print.TicketEncoder.detectLanguage(printer.name)
         if (prefs.printerLanguage == com.invenfactu.posbridge.print.TicketEncoder.LANG_CPCL) {
             prefs.autoCut = false
             prefs.paperWidthMm = 80
+        } else {
+            // POS mobile típica: ESC/POS; muchas son 58 mm.
+            val n = printer.name.lowercase()
+            if (n.contains("58") || n.contains("pos mobile") || n.contains("mobile printer")) {
+                prefs.paperWidthMm = 58
+            }
         }
         disconnect()
     }
