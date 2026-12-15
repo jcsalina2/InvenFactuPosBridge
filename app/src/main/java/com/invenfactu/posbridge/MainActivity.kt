@@ -15,7 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
-import com.invenfactu.posbridge.print.EscPosEncoder
+import com.invenfactu.posbridge.print.TicketEncoder
 import com.invenfactu.posbridge.service.PrintBridgeService
 import com.invenfactu.posbridge.service.resolveLanIp
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +80,17 @@ class MainActivity : AppCompatActivity() {
             app.prefs.autoCut = checked
             app.refreshSelection()
         }
+        findViewById<View>(R.id.radioEscPos).setOnClickListener {
+            app.prefs.printerLanguage = TicketEncoder.LANG_ESCPOS
+            app.refreshSelection()
+            setMessage("Lenguaje: ESC/POS")
+        }
+        findViewById<View>(R.id.radioCpcl).setOnClickListener {
+            app.prefs.printerLanguage = TicketEncoder.LANG_CPCL
+            app.prefs.autoCut = false
+            app.refreshSelection()
+            setMessage("Lenguaje: Zebra (ZPL continuo)")
+        }
 
         lifecycleScope.launch {
             app.bridgeState.collectLatest { state ->
@@ -94,6 +105,11 @@ class MainActivity : AppCompatActivity() {
                     findViewById<android.widget.RadioButton>(R.id.radio58).isChecked = true
                 } else {
                     findViewById<android.widget.RadioButton>(R.id.radio80).isChecked = true
+                }
+                if (state.printerLanguage == TicketEncoder.LANG_CPCL) {
+                    findViewById<android.widget.RadioButton>(R.id.radioCpcl).isChecked = true
+                } else {
+                    findViewById<android.widget.RadioButton>(R.id.radioEscPos).isChecked = true
                 }
                 refreshSelectedLabel()
             }
@@ -137,7 +153,12 @@ class MainActivity : AppCompatActivity() {
                 app.refreshSelection()
                 refreshPrinterList()
                 refreshSelectedLabel()
-                setMessage("Seleccionada: ${printer.name}")
+                val lang = if (app.prefs.printerLanguage == TicketEncoder.LANG_CPCL) {
+                    "Zebra/ZPL"
+                } else {
+                    "ESC/POS"
+                }
+                setMessage("Seleccionada: ${printer.name} ($lang)")
             }
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -154,15 +175,17 @@ class MainActivity : AppCompatActivity() {
                 val result = withContext(Dispatchers.IO) {
                     val selected = app.printerManager.selectedPrinter()
                         ?: return@withContext Result.failure(IllegalStateException("Sin impresora"))
-                    val bytes = EscPosEncoder.testTicket(
+                    val bytes = TicketEncoder.testTicket(
                         selected.name,
+                        app.prefs.printerLanguage,
                         app.prefs.paperWidthMm,
                         app.prefs.autoCut,
                     )
                     app.printerManager.write(bytes)
                 }
+                val lang = app.prefs.printerLanguage.uppercase()
                 val msg = if (result.isSuccess) {
-                    "Prueba enviada a la impresora."
+                    "Prueba enviada ($lang)."
                 } else {
                     result.exceptionOrNull()?.message ?: "Error de impresión"
                 }

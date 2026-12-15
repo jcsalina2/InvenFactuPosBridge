@@ -50,6 +50,12 @@ class BluetoothPrinterManager(
     fun selectPrinter(printer: BondedPrinter) {
         prefs.printerName = printer.name
         prefs.printerAddress = printer.address
+        // Zebra ZQ* needs CPCL, not ESC/POS.
+        prefs.printerLanguage = com.invenfactu.posbridge.print.TicketEncoder.detectLanguage(printer.name)
+        if (prefs.printerLanguage == com.invenfactu.posbridge.print.TicketEncoder.LANG_CPCL) {
+            prefs.autoCut = false
+            prefs.paperWidthMm = 80
+        }
         disconnect()
     }
 
@@ -83,12 +89,11 @@ class BluetoothPrinterManager(
         }
 
         return try {
-            val created = createSocket(device)
-            adapter.cancelDiscovery()
-            created.connect()
+            val created = openSocket(device, adapter)
             socket = created
+            wakePrinterLocked(created)
             Result.success(selected)
-        } catch (e: IOException) {
+        } catch (e: Exception) {
             closeSocketLocked()
             Result.failure(IOException("No se pudo conectar a ${selected.name}: ${e.message}", e))
         }
@@ -107,14 +112,18 @@ class BluetoothPrinterManager(
                 lock.withLock {
                     val out = socket?.outputStream
                         ?: throw IOException("Socket de impresora no disponible.")
+                    // Many cheap POS printers need a short pause after connect/wake.
+                    Thread.sleep(150)
                     var offset = 0
                     while (offset < bytes.size) {
                         val len = minOf(CHUNK_SIZE, bytes.size - offset)
                         out.write(bytes, offset, len)
                         out.flush()
                         offset += len
-                        Thread.sleep(20)
+                        Thread.sleep(40)
                     }
+                    // Give the printer time to finish the buffer before we return "ok".
+                    Thread.sleep(300)
                 }
             }.get()
             Result.success(Unit)
@@ -125,13 +134,59 @@ class BluetoothPrinterManager(
     }
 
     @SuppressLint("MissingPermission")
-    private fun createSocket(device: BluetoothDevice): BluetoothSocket {
-        return try {
-            device.createRfcommSocketToServiceRecord(SPP_UUID)
-        } catch (e: IOException) {
-            // Fallback used by some cheap Chinese thermal printers.
-            val method = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
-            method.invoke(device, 1) as BluetoothSocket
+    private fun openSocket(device: BluetoothDevice, adapter: BluetoothAdapter): BluetoothSocket {
+        adapter.cancelDiscovery()
+        val errors = mutableListOf<String>()
+
+        // Order matters: insecure SPP + channel-1 cover most cheap ESC/POS printers.
+        val factories = listOf(
+            "insecure-spp" to {
+                device.createInsecureRfcommSocketToServiceRecord(SPP_UUID)
+            },
+            "secure-spp" to {
+                device.createRfcommSocketToServiceRecord(SPP_UUID)
+            },
+            "channel-1" to {
+                val method = device.javaClass.getMethod(
+                    "createRfcommSocket",
+                    Int::class.javaPrimitiveType,
+                )
+                method.invoke(device, 1) as BluetoothSocket
+            },
+            "channel-2" to {
+                val method = device.javaClass.getMethod(
+                    "createRfcommSocket",
+                    Int::class.javaPrimitiveType,
+                )
+                method.invoke(device, 2) as BluetoothSocket
+            },
+        )
+
+        for ((label, factory) in factories) {
+            var candidate: BluetoothSocket? = null
+            try {
+                candidate = factory()
+                candidate.connect()
+                return candidate
+            } catch (e: Exception) {
+                errors += "$label: ${e.message}"
+                try {
+                    candidate?.close()
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        throw IOException(errors.joinToString(" | ").ifBlank { "sin canales RFCOMM disponibles" })
+    }
+
+    private fun wakePrinterLocked(created: BluetoothSocket) {
+        try {
+            // Do NOT send ESC @ here: Zebra CPCL printers ignore/break on ESC/POS init.
+            Thread.sleep(250)
+            created.outputStream.flush()
+        } catch (_: Exception) {
+            // Wake is best-effort; write() will surface real I/O failures.
         }
     }
 

@@ -6,18 +6,30 @@ object EscPosEncoder {
     private val ascii = Charset.forName("US-ASCII")
 
     fun fromLines(lines: List<String>, cut: Boolean): ByteArray {
-        val body = lines.joinToString("\n") { normalize(it) } + "\n\n\n"
-        val out = ArrayList<Byte>(body.length + 16)
-        // ESC @
+        // Extra feeds help printers that only advance after several LF / ESC d.
+        val body = lines.joinToString("\n") { normalize(it) } + "\n\n\n\n\n"
+        val out = ArrayList<Byte>(body.length + 32)
+        // ESC @ — initialize
         out += 0x1b
         out += 0x40
+        // ESC a 0 — left align
+        out += 0x1b
+        out += 0x61
+        out += 0x00
+        // ESC t 0 — PC437 code page (ASCII-safe)
+        out += 0x1b
+        out += 0x74
+        out += 0x00
         body.toByteArray(ascii).forEach { out += it }
+        // ESC d 4 — feed 4 lines (works even when LF alone is ignored)
+        out += 0x1b
+        out += 0x64
+        out += 0x04
         if (cut) {
-            // GS V A 16
+            // GS V 0 — full cut (more compatible than GS V A on cheap printers)
             out += 0x1d
             out += 0x56
-            out += 0x41
-            out += 0x10
+            out += 0x00
         }
         return out.toByteArray()
     }

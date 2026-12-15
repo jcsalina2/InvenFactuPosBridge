@@ -3,7 +3,7 @@ package com.invenfactu.posbridge.server
 import android.util.Base64
 import com.invenfactu.posbridge.bluetooth.BluetoothPrinterManager
 import com.invenfactu.posbridge.data.PrinterPreferences
-import com.invenfactu.posbridge.print.EscPosEncoder
+import com.invenfactu.posbridge.print.TicketEncoder
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,6 +53,7 @@ class PrintBridgeServer(
             .put("port", port)
             .put("paperWidthMm", prefs.paperWidthMm)
             .put("autoCut", prefs.autoCut)
+            .put("language", prefs.printerLanguage)
             .put("printerName", selected?.name)
             .put("printerAddress", selected?.address)
             .put("bluetoothEnabled", printerManager.isBluetoothEnabled())
@@ -63,14 +64,20 @@ class PrintBridgeServer(
     private fun testResponse(): Response {
         val selected = printerManager.selectedPrinter()
             ?: return jsonError(Response.Status.BAD_REQUEST, "No hay impresora seleccionada en el puente.")
-        val bytes = EscPosEncoder.testTicket(
+        val bytes = TicketEncoder.testTicket(
             printerName = selected.name,
+            language = prefs.printerLanguage,
             paperWidthMm = prefs.paperWidthMm,
             cut = prefs.autoCut,
         )
         val result = printerManager.write(bytes)
         return if (result.isSuccess) {
-            jsonOk(JSONObject().put("ok", true).put("printed", true))
+            jsonOk(
+                JSONObject()
+                    .put("ok", true)
+                    .put("printed", true)
+                    .put("language", prefs.printerLanguage),
+            )
         } else {
             jsonError(Response.Status.INTERNAL_ERROR, result.exceptionOrNull()?.message ?: "Fallo de impresión")
         }
@@ -98,12 +105,17 @@ class PrintBridgeServer(
                 val lines = buildList {
                     for (i in 0 until arr.length()) add(arr.getString(i))
                 }
-                EscPosEncoder.fromLines(lines, cut)
+                TicketEncoder.fromLines(lines, prefs.printerLanguage, prefs.paperWidthMm, cut)
             }
 
             json.has("text") -> {
                 val text = json.getString("text")
-                EscPosEncoder.fromLines(text.split('\n'), cut)
+                TicketEncoder.fromLines(
+                    text.split('\n'),
+                    prefs.printerLanguage,
+                    prefs.paperWidthMm,
+                    cut,
+                )
             }
 
             else -> {

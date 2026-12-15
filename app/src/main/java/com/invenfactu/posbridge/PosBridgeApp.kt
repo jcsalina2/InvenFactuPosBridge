@@ -24,6 +24,7 @@ class PosBridgeApp : Application() {
         _bridgeState.value = BridgeUiState(
             paperWidthMm = prefs.paperWidthMm,
             autoCut = prefs.autoCut,
+            printerLanguage = prefs.printerLanguage,
             bridgePort = prefs.bridgePort,
             selectedName = prefs.printerName,
             selectedAddress = prefs.printerAddress,
@@ -47,6 +48,7 @@ class PosBridgeApp : Application() {
                 selectedAddress = prefs.printerAddress,
                 paperWidthMm = prefs.paperWidthMm,
                 autoCut = prefs.autoCut,
+                printerLanguage = prefs.printerLanguage,
                 bridgePort = prefs.bridgePort,
             )
         }
@@ -61,5 +63,6 @@ data class BridgeUiState(
     val selectedAddress: String? = null,
     val paperWidthMm: Int = 80,
     val autoCut: Boolean = true,
+    val printerLanguage: String = "escpos",
     val bridgePort: Int = PrinterPreferences.DEFAULT_PORT,
 )

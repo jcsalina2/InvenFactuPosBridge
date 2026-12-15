@@ -21,6 +21,19 @@ class PrinterPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_CUT, true)
         set(value) = prefs.edit().putBoolean(KEY_CUT, value).apply()
 
+    /** escpos | cpcl — Zebra ZQ320 needs cpcl */
+    var printerLanguage: String
+        get() = prefs.getString(KEY_LANG, null)
+            ?: com.invenfactu.posbridge.print.TicketEncoder.detectLanguage(printerName)
+        set(value) = prefs.edit().putString(
+            KEY_LANG,
+            if (value == com.invenfactu.posbridge.print.TicketEncoder.LANG_CPCL) {
+                com.invenfactu.posbridge.print.TicketEncoder.LANG_CPCL
+            } else {
+                com.invenfactu.posbridge.print.TicketEncoder.LANG_ESCPOS
+            },
+        ).apply()
+
     var bridgePort: Int
         get() = prefs.getInt(KEY_PORT, DEFAULT_PORT)
         set(value) = prefs.edit().putInt(KEY_PORT, value.coerceIn(1024, 65535)).apply()
@@ -39,6 +52,7 @@ class PrinterPreferences(context: Context) {
         private const val KEY_NAME = "printer_name"
         private const val KEY_PAPER = "paper_width_mm"
         private const val KEY_CUT = "auto_cut"
+        private const val KEY_LANG = "printer_language"
         private const val KEY_PORT = "bridge_port"
     }
 }

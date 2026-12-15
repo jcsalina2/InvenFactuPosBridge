@@ -17,3 +17,6 @@ bin/
 gen/
 out/
 *.log
+keystore.properties
+*.jks
+*.keystore
